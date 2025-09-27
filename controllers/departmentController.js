@@ -1,59 +1,70 @@
-const db = require("../config/db");
+const db = require("../config/db"); // PostgreSQL Pool or Client
 
 // Get all departments
-exports.getDepartments = (req, res) => {
-  db.query("SELECT * FROM department", (err, results) => {
-    if (err) return res.status(500).json({ error: err });
-    res.json(results);
-  });
+exports.getDepartments = async (req, res) => {
+  try {
+    const result = await db.query("SELECT * FROM department");
+    res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // Get department by ID
-exports.getDepartmentById = (req, res) => {
+exports.getDepartmentById = async (req, res) => {
   const { id } = req.params;
-  db.query("SELECT * FROM department WHERE id = ?", [id], (err, result) => {
-    if (err) return res.status(500).json({ error: err });
-    res.json(result[0] || {});
-  });
+  try {
+    const result = await db.query("SELECT * FROM department WHERE id = $1", [id]);
+    res.json(result.rows[0] || {});
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // Create new department
-exports.createDepartment = (req, res) => {
-  const { department_name } = req.body;
-  if (!department_name) {
-    return res.status(400).json({ error: "Department name is required" });
+exports.createDepartment = async (req, res) => {
+  const { department_name, courseId } = req.body;
+  if (!department_name || !courseId) {
+    return res.status(400).json({ error: "Department name and courseId are required" });
   }
 
-  db.query(
-    "INSERT INTO department (department_name) VALUES (?)",
-    [department_name],
-    (err, result) => {
-      if (err) return res.status(500).json({ error: err });
-      res.json({ message: "Department created successfully", id: result.insertId });
-    }
-  );
+  try {
+    const result = await db.query(
+      "INSERT INTO department (department_name, courseId) VALUES ($1, $2) RETURNING id",
+      [department_name, courseId]
+    );
+    res.json({ message: "Department created successfully", id: result.rows[0].id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // Update department
-exports.updateDepartment = (req, res) => {
+exports.updateDepartment = async (req, res) => {
   const { id } = req.params;
-  const { department_name } = req.body;
+  const { department_name, courseId } = req.body;
+  if (!department_name || !courseId) {
+    return res.status(400).json({ error: "Department name and courseId are required" });
+  }
 
-  db.query(
-    "UPDATE department SET department_name=? WHERE id=?",
-    [department_name, id],
-    (err) => {
-      if (err) return res.status(500).json({ error: err });
-      res.json({ message: "Department updated successfully" });
-    }
-  );
+  try {
+    await db.query(
+      "UPDATE department SET department_name = $1, courseId = $2 WHERE id = $3",
+      [department_name, courseId, id]
+    );
+    res.json({ message: "Department updated successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // Delete department
-exports.deleteDepartment = (req, res) => {
+exports.deleteDepartment = async (req, res) => {
   const { id } = req.params;
-  db.query("DELETE FROM department WHERE id=?", [id], (err) => {
-    if (err) return res.status(500).json({ error: err });
+  try {
+    await db.query("DELETE FROM department WHERE id = $1", [id]);
     res.json({ message: "Department deleted successfully" });
-  });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 };

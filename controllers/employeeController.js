@@ -1,59 +1,71 @@
-const db = require("../config/db");
+const db = require("../config/db"); // PostgreSQL Pool or Client
 
 // Get all employees
-exports.getEmployees = (req, res) => {
-  db.query("SELECT * FROM employee", (err, results) => {
-    if (err) return res.status(500).json({ error: err });
-    res.json(results);
-  });
+exports.getEmployees = async (req, res) => {
+  try {
+    const result = await db.query("SELECT * FROM employee");
+    res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // Get employee by ID
-exports.getEmployeeById = (req, res) => {
+exports.getEmployeeById = async (req, res) => {
   const { id } = req.params;
-  db.query("SELECT * FROM employee WHERE id = ?", [id], (err, result) => {
-    if (err) return res.status(500).json({ error: err });
-    res.json(result[0] || {});
-  });
+  try {
+    const result = await db.query("SELECT * FROM employee WHERE id = $1", [id]);
+    res.json(result.rows[0] || {});
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // Create new employee
-exports.createEmployee = (req, res) => {
-  const { name, age, department_id, course_id } = req.body;
-  if (!name || !age || !department_id || !course_id) {
+exports.createEmployee = async (req, res) => {
+  const { name, age, departmentId, courseId } = req.body;
+  if (!name || !age || !departmentId || !courseId) {
     return res.status(400).json({ error: "All fields are required" });
   }
 
-  db.query(
-    "INSERT INTO employee (name, age, department_id, course_id) VALUES (?, ?, ?, ?)",
-    [name, age, department_id, course_id],
-    (err, result) => {
-      if (err) return res.status(500).json({ error: err });
-      res.json({ message: "Employee created successfully", id: result.insertId });
-    }
-  );
+  try {
+    const result = await db.query(
+      "INSERT INTO employee (name, age, departmentId, courseId) VALUES ($1, $2, $3, $4) RETURNING id",
+      [name, age, departmentId, courseId]
+    );
+    res.json({ message: "Employee created successfully", id: result.rows[0].id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // Update employee
-exports.updateEmployee = (req, res) => {
+exports.updateEmployee = async (req, res) => {
   const { id } = req.params;
-  const { name, age, departmentid, courseid } = req.body;
+  const { name, age, departmentId, courseId } = req.body;
 
-  db.query(
-    "UPDATE employee SET name=?, age=?, departmentid=?, courseid=? WHERE id=?",
-    [name, age, departmentid, courseid, id],
-    (err) => {
-      if (err) return res.status(500).json({ error: err });
-      res.json({ message: "Employee updated successfully" });
-    }
-  );
+  if (!name || !age || !departmentId || !courseId) {
+    return res.status(400).json({ error: "All fields are required" });
+  }
+
+  try {
+    await db.query(
+      "UPDATE employee SET name = $1, age = $2, departmentId = $3, courseId = $4 WHERE id = $5",
+      [name, age, departmentId, courseId, id]
+    );
+    res.json({ message: "Employee updated successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // Delete employee
-exports.deleteEmployee = (req, res) => {
+exports.deleteEmployee = async (req, res) => {
   const { id } = req.params;
-  db.query("DELETE FROM employee WHERE id=?", [id], (err) => {
-    if (err) return res.status(500).json({ error: err });
+  try {
+    await db.query("DELETE FROM employee WHERE id = $1", [id]);
     res.json({ message: "Employee deleted successfully" });
-  });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 };
